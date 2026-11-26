@@ -36,7 +36,7 @@ import subprocess
 import sys
 import tempfile
 
-from ck_jit_utils import filter_offload_arch_flags
+from ck_jit_utils import filter_offload_arch_flags, write_manifest_json
 
 _SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 _TAG = "[CK-JIT]"
@@ -410,6 +410,7 @@ def _install_artifacts(tmp_dir, aiter_dir, install_dir, jit_name):
     Copy libmha_fwd.so / libmha_bwd.so to install_dir, then build the
     deployable ck_jit/ subdirectory:
       - ck_jit_compile.sh  (runtime blob compiler)
+      - ck_jit_prebuild.py / ck_jit_merge_manifests.py / ck_jit_utils.py (offline tools)
       - ck_jit_manifest.json  (compact JSON from NDJSON)
       - ck_jit_config.json  (default CK_JIT_NAME for cache dir construction)
       - blob .cpp sources (flat blobs/ layout)
@@ -429,7 +430,8 @@ def _install_artifacts(tmp_dir, aiter_dir, install_dir, jit_name):
     os.makedirs(jit_artifact_dir, exist_ok=True)
 
     # Copy runtime scripts.
-    for name in ("ck_jit_compile.sh", "ck_jit_prebuild.py", "ck_jit_utils.py"):
+    for name in ("ck_jit_compile.sh", "ck_jit_prebuild.py", "ck_jit_merge_manifests.py",
+                 "ck_jit_utils.py"):
         dst = os.path.join(jit_artifact_dir, name)
         shutil.copy2(os.path.join(_SCRIPT_DIR, name), dst)
         os.chmod(dst, os.stat(dst).st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
@@ -491,12 +493,7 @@ def _install_artifacts(tmp_dir, aiter_dir, install_dir, jit_name):
         inc_copied += 1
 
     manifest_out = os.path.join(jit_dir, "ck_jit_manifest.json")
-    with open(manifest_out, "w", encoding="utf-8") as f:
-        f.write("[\n")
-        for i, entry in enumerate(entries):
-            f.write(json.dumps(entry, separators=(",", ":")))
-            f.write("\n" if i == len(entries) - 1 else ",\n")
-        f.write("]\n")
+    write_manifest_json(manifest_out, entries)
 
     config_out = os.path.join(jit_dir, "ck_jit_config.json")
     with open(config_out, "w", encoding="utf-8") as f:
