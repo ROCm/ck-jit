@@ -9,8 +9,12 @@
 # Sections:
 #   Arch-family filtering  — extract arch suffix from blob filenames and
 #                            match concrete GPU architectures to blob families.
+#   Installed manifest I/O — read/write the compact ck_jit_manifest.json that
+#                            _install_artifacts writes and ck_jit_prebuild.py /
+#                            ck_jit_merge_manifests.py consume.
 #   ROCm / hipcc discovery — locate hipcc and the ROCm installation root.
 
+import json
 import os
 import shutil
 
@@ -129,6 +133,30 @@ def _filter_ck_target_ids(flag, blob_suffix):
     kept = [t for t in ids
             if _family_matches(blob_suffix, "gfx%x" % int(t, 16))]
     return _CK_TARGET_IDS_DEFINE + ",".join(kept) if kept else flag
+
+
+# ---------------------------------------------------------------------------
+# Installed manifest I/O
+# ---------------------------------------------------------------------------
+
+def load_manifest_json(path):
+    """Read an installed ck_jit_manifest.json; returns its list of entries."""
+    with open(path, "r", encoding="utf-8") as f:
+        data = json.load(f)
+    return data if isinstance(data, list) else []
+
+
+def write_manifest_json(path, entries):
+    """
+    Write entries as the compact installed-manifest layout: a JSON array with
+    one minified entry per line (greppable, small diffs).
+    """
+    with open(path, "w", encoding="utf-8") as f:
+        f.write("[\n")
+        for i, entry in enumerate(entries):
+            f.write(json.dumps(entry, separators=(",", ":")))
+            f.write("\n" if i == len(entries) - 1 else ",\n")
+        f.write("]\n")
 
 
 # ---------------------------------------------------------------------------
